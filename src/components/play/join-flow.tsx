@@ -52,7 +52,7 @@ function teamIsFull(team: PublicTeam): boolean {
 
 function ParticipantEntry({ code }: { code: string }) {
   const pathname = usePathname();
-  const { signInParticipant } = useAuth();
+  const { user, signInParticipant, signOut } = useAuth();
   const [email, setEmail] = React.useState("");
   const [name, setName] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -145,6 +145,19 @@ function ParticipantEntry({ code }: { code: string }) {
           הכניסה לסטודיו היא עם סיסמה
         </Link>
       </p>
+      {user?.isAnonymous && (
+        <p className="text-center text-sm text-muted-foreground">
+          כבר שיחקתם כאורחים?{" "}
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="font-semibold text-primary underline underline-offset-2"
+          >
+            צאו קודם
+          </button>
+          , ואז האימייל השמור מחזיר את המרדפים.
+        </p>
+      )}
     </main>
   );
 }

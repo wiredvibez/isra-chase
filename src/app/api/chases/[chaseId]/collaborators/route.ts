@@ -1,6 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth } from "@/lib/firebase/admin";
-import { classifyAccount } from "@/lib/auth/participant-identity";
+import { isStaffAccount } from "@/lib/auth/participant-identity";
 import { collaboratorSchema } from "@/lib/domain/schemas";
 import { loadChase, requireOrganizer } from "@/lib/server/guards";
 import { badRequest, handler, readJson } from "@/lib/server/http";
@@ -33,10 +33,11 @@ export async function POST(request: Request, { params }: Params) {
     if (user?.uid === chase.ownerUid) throw badRequest("They already own this chase.");
     const staff =
       user !== null &&
-      classifyAccount({
+      isStaffAccount({
         providerIds: user.providerData.map((provider) => provider.providerId),
         disabled: user.disabled,
-      }) === "staff";
+        participant: user.customClaims?.participant === true,
+      });
 
     const update: Record<string, unknown> = {
       collaboratorEmails: FieldValue.arrayUnion(normalized),

@@ -228,6 +228,15 @@ describe("chases and profiles", () => {
     );
   });
 
+  it("rejects an email on the shared profile", async () => {
+    await assertFails(
+      setDoc(doc(as(PLAYER), "users", PLAYER), {
+        displayName: "Me",
+        email: "player@example.com",
+      }),
+    );
+  });
+
   it("stops you writing someone else's profile", async () => {
     await assertFails(
       setDoc(doc(as(PLAYER), "users", OWNER), { displayName: "Hacked" }),

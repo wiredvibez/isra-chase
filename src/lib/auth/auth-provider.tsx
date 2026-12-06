@@ -14,13 +14,18 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { deleteField, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { getDb, getFirebaseAuth } from "@/lib/firebase/client";
+import { isStaffUser } from "@/lib/auth/participant-identity";
 import { ApiClientError, apiPost } from "@/lib/api-client";
 
 export interface AuthState {
   user: User | null;
   loading: boolean;
+  /** False until custom claims for the current user have been read. */
+  accessReady: boolean;
+  /** Organizer session. A participant claim blocks this even with a password. */
+  staff: boolean;
   signInEmail: (email: string, password: string) => Promise<void>;
   signUpEmail: (
     email: string,
@@ -80,9 +85,10 @@ async function syncSession(user: User | null) {
 async function ensureUserDoc(user: User) {
   const ref = doc(getDb(), "users", user.uid);
   const snap = await getDoc(ref);
+  // Email stays on the Auth user. The profile doc is readable by every
+  // signed-in player, so writing it here would ignore "don't collect emails".
   const base = {
     displayName: user.displayName ?? "Player",
-    email: user.email ?? null,
     photoURL: user.photoURL ?? null,
     isAnonymous: user.isAnonymous,
     updatedAt: serverTimestamp(),
@@ -90,20 +96,37 @@ async function ensureUserDoc(user: User) {
   if (!snap.exists()) {
     await setDoc(ref, { ...base, createdAt: serverTimestamp() });
   } else {
-    await setDoc(ref, base, { merge: true });
+    await setDoc(ref, { ...base, email: deleteField() }, { merge: true });
   }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<User | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [participantClaim, setParticipantClaim] = React.useState(false);
+  const [accessReady, setAccessReady] = React.useState(false);
+  const staff = Boolean(user && isStaffUser(user, { participant: participantClaim }));
 
   React.useEffect(() => {
     const unsub = onIdTokenChanged(getFirebaseAuth(), async (next) => {
       setUser(next);
+      if (!next) {
+        setParticipantClaim(false);
+        setAccessReady(true);
+        setLoading(false);
+        await syncSession(null);
+        return;
+      }
+      try {
+        const token = await next.getIdTokenResult();
+        setParticipantClaim(token.claims.participant === true);
+      } catch {
+        setParticipantClaim(false);
+      }
+      setAccessReady(true);
       setLoading(false);
       await syncSession(next);
-      if (next) await ensureUserDoc(next).catch(() => {});
+      await ensureUserDoc(next).catch(() => {});
     });
     return unsub;
   }, []);
@@ -112,6 +135,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       loading,
+      accessReady,
+      staff,
       async signInEmail(email, password) {
         await signInWithEmailAndPassword(getFirebaseAuth(), email, password);
       },
@@ -137,9 +162,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await syncSession(cred.user);
       },
       async signInParticipant(email, displayName) {
+        const current = getFirebaseAuth().currentUser;
+        const anonymousToken = current?.isAnonymous
+          ? await current.getIdToken()
+          : undefined;
         const { token } = await apiPost<{ token: string }>("/api/auth/participant", {
           email,
           displayName,
+          ...(anonymousToken ? { anonymousToken } : {}),
         });
         const cred = await signInWithCustomToken(getFirebaseAuth(), token);
         await updateProfile(cred.user, { displayName });
@@ -162,7 +192,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await fetch("/api/auth/session", { method: "DELETE" });
       },
     }),
-    [user, loading],
+    [user, loading, accessReady, staff],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Rocket } from "lucide-react";
-import { isStaffUser } from "@/lib/auth/participant-identity";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,16 +20,14 @@ export default function StudioLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, loading, signOut } = useAuth();
+  const { user, loading, accessReady, staff, signOut } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  const staff = Boolean(user && isStaffUser(user));
 
   React.useEffect(() => {
-    if (!loading && !staff) {
-      router.replace(`/signin?next=${encodeURIComponent(pathname)}`);
-    }
-  }, [loading, staff, pathname, router]);
+    if (loading || !accessReady || staff) return;
+    router.replace(`/signin?next=${encodeURIComponent(pathname)}`);
+  }, [loading, accessReady, staff, pathname, router]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">

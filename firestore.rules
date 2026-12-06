@@ -55,9 +55,11 @@ service cloud.firestore {
 
     match /users/{userId} {
       // Profiles are readable by any signed-in user so teammate names and
-      // avatars render; only the owner may write, and only their own fields.
+      // avatars render. Email is not allowed on this doc: it would be visible
+      // to every player, including when the organizer turned collection off.
       allow read: if signedIn();
-      allow create, update: if signedIn() && uid() == userId;
+      allow create, update: if signedIn() && uid() == userId
+        && !request.resource.data.keys().hasAny(['email']);
       allow delete: if false;
     }
 

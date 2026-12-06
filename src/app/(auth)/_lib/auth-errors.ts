@@ -13,6 +13,8 @@ const MESSAGES: Record<string, string | null> = {
   "auth/invalid-email": "זה לא נראה כמו כתובת אימייל.",
   "auth/missing-password": "צריך להקליד סיסמה.",
   "auth/email-already-in-use": "כבר יש חשבון עם האימייל הזה.",
+  "auth/account-exists-with-different-credential":
+    "האימייל הזה כבר שמור כמשתתף. לסטודיו צריך אימייל שעוד לא שימש לכניסה למרדף.",
   "auth/weak-password": "סיסמה צריכה לפחות 6 תווים.",
   "auth/user-disabled": "החשבון הזה חסום.",
   "auth/too-many-requests":

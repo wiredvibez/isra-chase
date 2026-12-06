@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { isStaffUser } from "@/lib/auth/participant-identity";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { describeAuthError } from "../_lib/auth-errors";
 import { safeNextPath, withNext } from "../_lib/next-path";
@@ -22,11 +21,11 @@ export function useNextPath(): string {
  * studio door, and their email is not a password.
  */
 export function useRedirectWhenSignedIn(next: string) {
-  const { user, loading } = useAuth();
+  const { loading, accessReady, staff } = useAuth();
   const router = useRouter();
   React.useEffect(() => {
-    if (!loading && user && isStaffUser(user)) router.replace(next);
-  }, [loading, user, router, next]);
+    if (!loading && accessReady && staff) router.replace(next);
+  }, [loading, accessReady, staff, router, next]);
 }
 
 export function FormAlert({ message }: { message: string | null }) {

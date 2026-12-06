@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { adminAuth, adminDb, isAdminConfigured } from "@/lib/firebase/admin";
-import { classifyAccount, readErrorCode } from "@/lib/auth/participant-identity";
+import { isStaffAccount, readErrorCode } from "@/lib/auth/participant-identity";
 import { SESSION_COOKIE } from "@/lib/auth/session";
 import { ApiError, forbidden, notFound, unauthorized } from "./http";
 import type { Chase, Participant } from "@/lib/domain/types";
@@ -69,17 +69,17 @@ export function isOrganizerOf(chase: Chase, uid: string): boolean {
 
 /**
  * Passwordless participant accounts are real users, but they are not organizers.
- * Studio routes have to check the sign-in provider, not just the uid on the chase.
+ * The participant custom claim is decisive: linking a password in the browser
+ * does not clear it, and studio routes must not trust provider data alone.
  */
 export async function isStaffUid(uid: string): Promise<boolean> {
   try {
     const user = await adminAuth().getUser(uid);
-    return (
-      classifyAccount({
-        providerIds: user.providerData.map((provider) => provider.providerId),
-        disabled: user.disabled,
-      }) === "staff"
-    );
+    return isStaffAccount({
+      providerIds: user.providerData.map((provider) => provider.providerId),
+      disabled: user.disabled,
+      participant: user.customClaims?.participant === true,
+    });
   } catch (error) {
     if (readErrorCode(error) === "auth/user-not-found") return false;
     throw error;
