@@ -7,6 +7,7 @@ import {
   onIdTokenChanged,
   sendPasswordResetEmail,
   signInAnonymously,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut as fbSignOut,
@@ -15,6 +16,7 @@ import {
 } from "firebase/auth";
 import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { getDb, getFirebaseAuth } from "@/lib/firebase/client";
+import { ApiClientError, apiPost } from "@/lib/api-client";
 
 export interface AuthState {
   user: User | null;
@@ -27,6 +29,8 @@ export interface AuthState {
   ) => Promise<void>;
   signInGoogle: () => Promise<void>;
   signInGuest: (displayName: string) => Promise<void>;
+  /** Email only. Same address comes back to the same chases. No password. */
+  signInParticipant: (email: string, displayName: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -129,6 +133,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async signInGuest(displayName) {
         const cred = await signInAnonymously(getFirebaseAuth());
         await updateProfile(cred.user, { displayName });
+        await ensureUserDoc(cred.user);
+        await syncSession(cred.user);
+      },
+      async signInParticipant(email, displayName) {
+        const { token } = await apiPost<{ token: string }>("/api/auth/participant", {
+          email,
+          displayName,
+        });
+        const cred = await signInWithCustomToken(getFirebaseAuth(), token);
+        await updateProfile(cred.user, { displayName });
+        await cred.user.reload();
+        if (!cred.user.email) {
+          throw new ApiClientError(
+            500,
+            "האימייל לא נשמר על החשבון. תנסו שוב.",
+            "missing_email",
+          );
+        }
         await ensureUserDoc(cred.user);
         await syncSession(cred.user);
       },

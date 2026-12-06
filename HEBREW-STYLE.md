@@ -78,7 +78,7 @@ terminology and voice. Translate against it, not against instinct.
 | open answer | **תשובה חופשית** | |
 | review queue | **תור בדיקה** | |
 | sign in / sign up | **כניסה** / **הרשמה** | |
-| guest | **אורח** | |
+| guest | **אורח** | משתתפים לא נכנסים כאורחים. בכניסה למרדף: אימייל ושם, בלי סיסמה. מארגנים נשארים עם סיסמה בסטודיו. |
 
 ---
 
@@ -89,7 +89,7 @@ terminology and voice. Translate against it, not against instinct.
 | Remaining | נותרו משימות | **נשארו** |
 | 0 of 5 missions done | 0 מתוך 5 משימות הושלמו בהצלחה | **0 מתוך 5 משימות** |
 | Submit answer | שלח תשובה | **שולחים תשובה** |
-| Continue as guest | המשך כאורח | **ממשיכים כאורח** |
+| Continue into a chase | המשך כאורח | **ממשיכים** (אימייל ושם, בלי סיסמה) |
 | What should we call you? | אנא הזן שם | **איך קוראים לכם?** |
 | Nothing here yet | אין פריטים להצגה | **עדיין ריק כאן** |
 | Be the first to post | היה הראשון לפרסם | **תהיו הראשונים** |

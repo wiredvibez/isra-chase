@@ -2,8 +2,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { createChaseSchema } from "@/lib/domain/schemas";
 import type { Chase } from "@/lib/domain/types";
-import { requireCaller } from "@/lib/server/guards";
-import { handler, readJson } from "@/lib/server/http";
+import { isStaffUid, requireCaller } from "@/lib/server/guards";
+import { forbidden, handler, readJson } from "@/lib/server/http";
 import { claimJoinCode } from "@/lib/server/collections";
 import { chaseRef } from "@/lib/server/scoring";
 
@@ -13,6 +13,9 @@ export const runtime = "nodejs";
 export async function POST(request: Request) {
   return handler(async () => {
     const caller = await requireCaller(request);
+    if (!(await isStaffUid(caller.uid))) {
+      throw forbidden("הסטודיו פתוח למארגנים. הכניסה היא עם סיסמה.");
+    }
     const input = createChaseSchema.parse(await readJson(request));
 
     const ref = adminDb().collection("chases").doc();
@@ -67,6 +70,11 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   return handler(async () => {
     const caller = await requireCaller(request);
+    // A participant email must not claim a collaborator seat. That write is
+    // what the Firestore rules treat as organizer access.
+    if (!(await isStaffUid(caller.uid))) {
+      return { owned: [], collaborating: [] };
+    }
     const db = adminDb();
 
     // Deliberately single-field queries sorted in memory. Adding orderBy here

@@ -58,7 +58,7 @@ function Section({
 
 export function MeView() {
   const router = useRouter();
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const { chaseId, uid, team, participant, refreshMissions } = usePlay();
   const teamId = participant?.teamId ?? null;
 
@@ -356,6 +356,14 @@ export function MeView() {
 
       <Section title="חשבון">
         <div className="flex flex-col gap-2">
+          {user?.email && (
+            <p className="px-1 text-sm text-muted-foreground">
+              המרדפים שמורים על{" "}
+              <span dir="ltr" className="font-semibold text-foreground">
+                {user.email}
+              </span>
+            </p>
+          )}
           <Button
             variant="outline"
             size="lg"

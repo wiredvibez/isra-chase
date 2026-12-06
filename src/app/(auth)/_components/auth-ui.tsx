@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isStaffUser } from "@/lib/auth/participant-identity";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { describeAuthError } from "../_lib/auth-errors";
 import { safeNextPath, withNext } from "../_lib/next-path";
@@ -16,15 +17,15 @@ export function useNextPath(): string {
 }
 
 /**
- * Bounce an already-authenticated organiser straight through. Anonymous guests
- * are left alone — they are on these pages precisely to upgrade to a real
- * account.
+ * Bounce an organizer who already has a password or Google session straight
+ * through. Passwordless participants stay on the form: this page is the
+ * studio door, and their email is not a password.
  */
 export function useRedirectWhenSignedIn(next: string) {
   const { user, loading } = useAuth();
   const router = useRouter();
   React.useEffect(() => {
-    if (!loading && user && !user.isAnonymous) router.replace(next);
+    if (!loading && user && isStaffUser(user)) router.replace(next);
   }, [loading, user, router, next]);
 }
 

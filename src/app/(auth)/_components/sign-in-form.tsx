@@ -51,7 +51,7 @@ export function SignInForm() {
           כניסה
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          חוזרים למרדפים, למשימות ולקבוצות שלכם.
+          כניסה של מארגנים לסטודיו.
         </p>
       </div>
 
@@ -108,6 +108,15 @@ export function SignInForm() {
         prompt="חדשים כאן?"
         action="פותחים חשבון"
       />
+      <p className="text-sm text-muted-foreground">
+        משתתפים במרדף?{" "}
+        <Link
+          href="/join"
+          className="rounded-sm font-semibold text-primary underline underline-offset-2"
+        >
+          נכנסים עם אימייל, בלי סיסמה
+        </Link>
+      </p>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth } from "@/lib/firebase/admin";
+import { classifyAccount } from "@/lib/auth/participant-identity";
 import { collaboratorSchema } from "@/lib/domain/schemas";
 import { loadChase, requireOrganizer } from "@/lib/server/guards";
 import { badRequest, handler, readJson } from "@/lib/server/http";
@@ -26,13 +27,21 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     // No account yet is fine: the invite stands on the email alone.
+    // A passwordless participant account must not be promoted to collaborator
+    // until that person signs in as an organizer (password or Google).
     const user = await adminAuth().getUserByEmail(normalized).catch(() => null);
     if (user?.uid === chase.ownerUid) throw badRequest("They already own this chase.");
+    const staff =
+      user !== null &&
+      classifyAccount({
+        providerIds: user.providerData.map((provider) => provider.providerId),
+        disabled: user.disabled,
+      }) === "staff";
 
     const update: Record<string, unknown> = {
       collaboratorEmails: FieldValue.arrayUnion(normalized),
       updatedAt: FieldValue.serverTimestamp(),
-      ...(user ? { [`collaborators.${user.uid}`]: true } : {}),
+      ...(user && staff ? { [`collaborators.${user.uid}`]: true } : {}),
     };
 
     await chaseRef(chaseId).update(update);

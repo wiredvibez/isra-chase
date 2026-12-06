@@ -4,15 +4,17 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Rocket } from "lucide-react";
+import { isStaffUser } from "@/lib/auth/participant-identity";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Menu } from "@/components/studio/menu";
 
 /**
- * The Studio is organizer-only, so it gates on the client auth state and never
- * renders its children (and therefore never opens a Firestore subscription)
- * until a user is known.
+ * The Studio is organizer-only. Passwordless participants have a user, but
+ * not a password, so the shell stays closed until the account has a real
+ * sign-in provider. Children stay unmounted until then, and no Firestore
+ * subscription starts.
  */
 export default function StudioLayout({
   children,
@@ -22,12 +24,13 @@ export default function StudioLayout({
   const { user, loading, signOut } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const staff = Boolean(user && isStaffUser(user));
 
   React.useEffect(() => {
-    if (!loading && !user) {
+    if (!loading && !staff) {
       router.replace(`/signin?next=${encodeURIComponent(pathname)}`);
     }
-  }, [loading, user, pathname, router]);
+  }, [loading, staff, pathname, router]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -44,7 +47,7 @@ export default function StudioLayout({
             <span className="text-muted-foreground">סטודיו</span>
           </Link>
           <div className="flex-1" />
-          {user && (
+          {staff && user && (
             <Menu
               label="תפריט החשבון"
               trigger={
@@ -67,7 +70,7 @@ export default function StudioLayout({
         </div>
       </header>
 
-      {user ? (
+      {staff ? (
         <main className="flex-1">{children}</main>
       ) : (
         <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 p-4">

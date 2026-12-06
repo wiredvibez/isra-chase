@@ -2,7 +2,7 @@ import { Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { deleteSubmissionSchema, moderateSubmissionSchema } from "@/lib/domain/schemas";
 import type { Mission, Submission } from "@/lib/domain/types";
-import { isOrganizerOf, requireCaller, loadChase, loadParticipant } from "@/lib/server/guards";
+import { hasOrganizerAccess, requireCaller, loadChase, loadParticipant } from "@/lib/server/guards";
 import { forbidden, handler, notFound, readJson } from "@/lib/server/http";
 import {
   adjustmentsRef,
@@ -35,7 +35,7 @@ export async function PATCH(request: Request, { params }: Params) {
     const { chaseId, id } = await params;
     const caller = await requireCaller(request);
     const chase = await loadChase(chaseId);
-    if (!isOrganizerOf(chase, caller.uid)) {
+    if (!(await hasOrganizerAccess(chase, caller.uid))) {
       throw forbidden("Only this chase's organizers can moderate.");
     }
     const { action, note } = moderateSubmissionSchema.parse(await readJson(request));
@@ -130,7 +130,7 @@ export async function DELETE(request: Request, { params }: Params) {
     const { chaseId, id } = await params;
     const caller = await requireCaller(request);
     const chase = await loadChase(chaseId);
-    const organizer = isOrganizerOf(chase, caller.uid);
+    const organizer = await hasOrganizerAccess(chase, caller.uid);
     const participant = organizer ? null : await loadParticipant(chaseId, caller.uid);
     if (!organizer && !participant) throw forbidden("You haven't joined this chase.");
 

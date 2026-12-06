@@ -1,8 +1,11 @@
 import { cookies } from "next/headers";
 import { adminAuth, adminDb, isAdminConfigured } from "@/lib/firebase/admin";
+import { classifyAccount, readErrorCode } from "@/lib/auth/participant-identity";
 import { SESSION_COOKIE } from "@/lib/auth/session";
 import { ApiError, forbidden, notFound, unauthorized } from "./http";
 import type { Chase, Participant } from "@/lib/domain/types";
+
+const STAFF_ONLY = "הסטודיו פתוח למארגנים. הכניסה היא עם סיסמה.";
 
 export interface Caller {
   uid: string;
@@ -64,6 +67,30 @@ export function isOrganizerOf(chase: Chase, uid: string): boolean {
   return chase.ownerUid === uid || Boolean(chase.collaborators?.[uid]);
 }
 
+/**
+ * Passwordless participant accounts are real users, but they are not organizers.
+ * Studio routes have to check the sign-in provider, not just the uid on the chase.
+ */
+export async function isStaffUid(uid: string): Promise<boolean> {
+  try {
+    const user = await adminAuth().getUser(uid);
+    return (
+      classifyAccount({
+        providerIds: user.providerData.map((provider) => provider.providerId),
+        disabled: user.disabled,
+      }) === "staff"
+    );
+  } catch (error) {
+    if (readErrorCode(error) === "auth/user-not-found") return false;
+    throw error;
+  }
+}
+
+export async function hasOrganizerAccess(chase: Chase, uid: string): Promise<boolean> {
+  if (!isOrganizerOf(chase, uid)) return false;
+  return isStaffUid(uid);
+}
+
 /** Owner or collaborator. Collaborators can do everything but delete. */
 export async function requireOrganizer(
   chaseId: string,
@@ -74,6 +101,7 @@ export async function requireOrganizer(
   if (!isOrganizerOf(chase, caller.uid)) {
     throw forbidden("רק המארגנים של המרדף יכולים לעשות את זה.");
   }
+  if (!(await isStaffUid(caller.uid))) throw forbidden(STAFF_ONLY);
   return { caller, chase };
 }
 
@@ -87,6 +115,7 @@ export async function requireOwner(
   if (chase.ownerUid !== caller.uid) {
     throw forbidden("רק מי שיצר את המרדף יכול לעשות את זה.");
   }
+  if (!(await isStaffUid(caller.uid))) throw forbidden(STAFF_ONLY);
   return { caller, chase };
 }
 
@@ -126,7 +155,7 @@ export async function requireMember(
 }> {
   const caller = await requireCaller(request);
   const chase = await loadChase(chaseId);
-  const organizer = isOrganizerOf(chase, caller.uid);
+  const organizer = await hasOrganizerAccess(chase, caller.uid);
   const participant = await loadParticipant(chaseId, caller.uid);
   if (!organizer && !participant) {
     throw forbidden("עוד לא הצטרפתם למרדף הזה.");

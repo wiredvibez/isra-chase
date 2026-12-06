@@ -192,7 +192,7 @@ export function PlayShell({ children }: { children: React.ReactNode }) {
     return (
       <Gate
         title="צריך להיכנס כדי לשחק"
-        description="קוד הצטרפות ושם זה כל מה שצריך. בלי חשבון, בלי טפסים."
+        description="קוד הצטרפות ואימייל. בלי סיסמה."
         action={
           <Link
             href="/join"

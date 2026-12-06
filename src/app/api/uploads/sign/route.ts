@@ -1,6 +1,6 @@
 import { getStorage } from "firebase-admin/storage";
 import { adminApp } from "@/lib/firebase/admin";
-import { requireCaller, loadChase, isOrganizerOf, loadParticipant } from "@/lib/server/guards";
+import { requireCaller, loadChase, hasOrganizerAccess, loadParticipant } from "@/lib/server/guards";
 import { badRequest, forbidden, handler, readJson } from "@/lib/server/http";
 import {
   assertWithinLimits,
@@ -46,12 +46,12 @@ export async function POST(request: Request) {
       }
       const chase = await loadChase(scope.chaseId);
       const participant = await loadParticipant(scope.chaseId, caller.uid);
-      if (!participant && !isOrganizerOf(chase, caller.uid)) {
+      if (!participant && !(await hasOrganizerAccess(chase, caller.uid))) {
         throw forbidden("עוד לא הצטרפתם למרדף הזה.");
       }
     } else {
       const chase = await loadChase(scope.chaseId);
-      if (!isOrganizerOf(chase, caller.uid)) {
+      if (!(await hasOrganizerAccess(chase, caller.uid))) {
         throw forbidden("רק המארגנים של המרדף יכולים לעשות את זה.");
       }
     }

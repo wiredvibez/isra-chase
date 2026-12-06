@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/auth-provider";
@@ -124,6 +125,15 @@ export function SignUpForm() {
         prompt="כבר יש לכם חשבון?"
         action="כניסה"
       />
+      <p className="text-sm text-muted-foreground">
+        משתתפים לא נרשמים.{" "}
+        <Link
+          href="/join"
+          className="rounded-sm font-semibold text-primary underline underline-offset-2"
+        >
+          נכנסים עם אימייל, בלי סיסמה
+        </Link>
+      </p>
     </div>
   );
 }

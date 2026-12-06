@@ -254,8 +254,8 @@ export function DetailsTab() {
             <Switch
               checked={form.collectEmails}
               onChange={(v) => set("collectEmails", v)}
-              label="לבקש מהשחקנים כתובת אימייל בהצטרפות"
-              description="נכלל בייצוא רשימת המשתתפים."
+              label="לכלול את האימייל ברשימת המשתתפים"
+              description="שחקנים מזינים אימייל בכניסה בכל מקרה, כדי שהמרדף יישמר על שמם. כאן בוחרים אם הוא גם נשמר ברשימה ובייצוא."
             />
           </SettingRow>
         </CardContent>

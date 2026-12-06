@@ -20,6 +20,7 @@ import { getDb } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { useLiveDoc } from "@/lib/hooks/use-firestore";
 import { apiGet, apiPost, ApiClientError } from "@/lib/api-client";
+import { describeAuthError } from "@/app/(auth)/_lib/auth-errors";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -49,20 +50,25 @@ function teamIsFull(team: PublicTeam): boolean {
 
 /* ------------------------------------------------------------- guest gate */
 
-function GuestGate({ code }: { code: string }) {
+function ParticipantEntry({ code }: { code: string }) {
   const pathname = usePathname();
-  const { signInGuest } = useAuth();
+  const { signInParticipant } = useAuth();
+  const [email, setEmail] = React.useState("");
   const [name, setName] = React.useState("");
   const [busy, setBusy] = React.useState(false);
 
   async function go(event: React.FormEvent) {
     event.preventDefault();
-    if (!name.trim()) return;
+    if (!email.trim() || !name.trim()) return;
     setBusy(true);
     try {
-      await signInGuest(name.trim());
-    } catch {
-      toast.error("הכניסה כאורח נתקעה. תנסו שוב עוד רגע.");
+      await signInParticipant(email.trim(), name.trim());
+    } catch (caught) {
+      const message =
+        caught instanceof ApiClientError
+          ? caught.message
+          : (describeAuthError(caught) ?? "הכניסה נתקעה. תנסו שוב עוד רגע.");
+      toast.error(message);
       setBusy(false);
     }
   }
@@ -76,32 +82,54 @@ function GuestGate({ code }: { code: string }) {
           <span dir="ltr" className="font-bold text-foreground">
             {code}
           </span>
-          . לא צריך חשבון — שם זה כל מה שצריך.
+          . האימייל שומר את המרדפים על שמכם, כדי שאפשר יהיה לחזור אליהם. בלי
+          סיסמה.
         </p>
       </div>
 
       <Card>
         <CardContent className="p-5">
           <form onSubmit={go} className="space-y-4">
-            <Field label="השם שלכם" htmlFor="guest-name" required>
+            <Field
+              label="אימייל"
+              htmlFor="participant-email"
+              required
+              hint="בפעם הבאה מזהים אתכם לפי האימייל הזה."
+            >
               <Input
-                id="guest-name"
+                id="participant-email"
+                type="email"
+                dir="ltr"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
+                inputMode="email"
+                maxLength={200}
+                placeholder="noa@example.com"
+                className="h-12"
+                required
+              />
+            </Field>
+            <Field label="השם שלכם" htmlFor="participant-name" required>
+              <Input
+                id="participant-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 maxLength={60}
                 autoComplete="nickname"
                 placeholder="נועה"
                 className="h-12"
+                required
               />
             </Field>
             <Button
               type="submit"
               size="lg"
               className="w-full"
-              disabled={!name.trim()}
+              disabled={!email.trim() || !name.trim()}
               loading={busy}
             >
-              ממשיכים כאורח
+              ממשיכים
               <ArrowRight className="size-5 flip-rtl" aria-hidden />
             </Button>
           </form>
@@ -109,12 +137,12 @@ function GuestGate({ code }: { code: string }) {
       </Card>
 
       <p className="text-center text-sm text-muted-foreground">
-        כבר יש לכם חשבון?{" "}
+        מארגנים?{" "}
         <Link
           href={`/signin?next=${encodeURIComponent(pathname)}`}
           className="font-semibold text-primary underline underline-offset-2"
         >
-          אפשר להיכנס איתו
+          הכניסה לסטודיו היא עם סיסמה
         </Link>
       </p>
     </main>
@@ -307,6 +335,7 @@ export function JoinFlow({ code }: { code: string }) {
         photoURL: photoURL ?? null,
       };
       if (chasePassword.trim()) body.chasePassword = chasePassword.trim();
+      if (user?.email) body.email = user.email;
 
       if (mode === "solo") {
         // A solo player is still a team of one as far as scoring goes.
@@ -347,7 +376,10 @@ export function JoinFlow({ code }: { code: string }) {
     );
   }
 
-  if (!uid) return <GuestGate code={code} />;
+  // Signed out: ask for an email before we know anything about the chase.
+  // An anonymous session that already joined this chase keeps playing; a new
+  // one still has to pick an email so the chase is stored under their name.
+  if (!uid) return <ParticipantEntry code={code} />;
 
   if (loadError) {
     return (
@@ -370,7 +402,7 @@ export function JoinFlow({ code }: { code: string }) {
     );
   }
 
-  if (!chase) {
+  if (!chase || (!user?.email && existing.loading)) {
     return (
       <div className="mx-auto max-w-md space-y-3 p-4 pt-10">
         <Skeleton className="aspect-[2/1] w-full" />
@@ -380,6 +412,8 @@ export function JoinFlow({ code }: { code: string }) {
       </div>
     );
   }
+
+  if (!user?.email && !existing.data) return <ParticipantEntry code={code} />;
 
   /* -------------------------------------------------------------- steps -- */
 
